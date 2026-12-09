@@ -70,10 +70,52 @@ const OPT={
 };
 const root=document.getElementById('aiqw-app');
 if(root){
-root.innerHTML='<p class="aiqw_lede">Pick your kind of business and the job that eats your time. You\'ll see how we\'d help, and a rough idea of the time it could give back. Tick the ones you like and bring your shortlist to our first&nbsp;call.</p><button type="button" class="aiqw_open" id="aiqw-open" aria-expanded="false" aria-controls="aiqw-panel">Find your quick wins</button><div id="aiqw-panel" class="aiqw_panel" hidden><div class="aiqw_picker"><div><label class="aiqw_label" for="aiqw-trade">1. Your kind of business</label><select class="aiqw_select" id="aiqw-trade"></select></div><div><label class="aiqw_label" for="aiqw-area">2. What takes the most time?</label><select class="aiqw_select" id="aiqw-area"></select></div></div><p class="aiqw_notice"><strong>This is a starting point, not a full list.</strong> Every business is different. The best quick wins often turn up once we look at how your week really runs.</p><div id="aiqw-out" class="aiqw_out" aria-live="polite"></div><div id="aiqw-short" class="aiqw_shortwrap" aria-live="polite"></div><p class="aiqw_fine">Our prices show where a package starts. Each one covers a clear, fixed outcome, so if you\'d like more included, or less, we\'ll adjust the price to match before any work begins.</p><p class="aiqw_fine">You approve everything before it reaches a customer. You own all accounts and logins. We never use sensitive customer data without a separate written agreement.</p></div>';
+root.innerHTML='<p class="aiqw_lede">Pick your kind of business and the job that eats your time. You\'ll see how we\'d help, and a rough idea of the time it could give back. Tick the ones you like and bring your shortlist to our first&nbsp;call.</p><div id="aiqw-panel" class="aiqw_panel"><div class="aiqw_picker"><div><label class="aiqw_label" for="aiqw-trade">1. Your kind of business</label><select class="aiqw_select" id="aiqw-trade"></select></div><div><label class="aiqw_label" for="aiqw-area">2. What takes the most time?</label><select class="aiqw_select" id="aiqw-area"></select></div></div><p class="aiqw_notice"><strong>This is a starting point, not a full list.</strong> Every business is different. The best quick wins often turn up once we look at how your week really runs.</p><div id="aiqw-out" class="aiqw_out" aria-live="polite" hidden></div><div id="aiqw-short" class="aiqw_shortwrap" aria-live="polite"></div><p class="aiqw_fine">Our prices show where a package starts. Each one covers a clear, fixed outcome, so if you\'d like more included, or less, we\'ll adjust the price to match before any work begins.</p><p class="aiqw_fine">You approve everything before it reaches a customer. You own all accounts and logins. We never use sensitive customer data without a separate written agreement.</p></div>';
 const bizSel=document.getElementById('aiqw-trade'),areaSel=document.getElementById('aiqw-area'),out=document.getElementById('aiqw-out'),shortEl=document.getElementById('aiqw-short');
-bizSel.innerHTML='<option value="">Choose your kind of business</option>'+BIZ.map(g=>`<optgroup label="${g[0]}">${g[1].map(b=>`<option value="${b[0]}">${b[2]}</option>`).join('')}</optgroup>`).join('');
-function fillAreas(){const b=BMAP[bizSel.value];areaSel.innerHTML=b?'<option value="">Choose a job</option><option value="all">Show me everything</option>'+IND[b.ind].areas.map(k=>`<option value="${k}">${AREAS[k]}</option>`).join(''):'<option value="">Choose your business first</option>';areaSel.disabled=!b}
+bizSel.innerHTML='<option value="">Select business type</option>'+BIZ.map(g=>`<optgroup label="${g[0]}">${g[1].map(b=>`<option value="${b[0]}">${b[2]}</option>`).join('')}</optgroup>`).join('');
+function fillAreas(){const b=BMAP[bizSel.value];areaSel.innerHTML='<option value="all">Show me everything</option>'+(b?IND[b.ind].areas.map(k=>`<option value="${k}">${AREAS[k]}</option>`).join(''):'');areaSel.value='all';areaSel.disabled=!b;areaSel.dispatchEvent(new Event('aiqw:sync'))}
+
+/* Custom dropdowns on desktop (fine pointer, 992px and up). Touch devices keep the native menu, with a styled arrow. */
+function enhance(sel){
+ const mq=window.matchMedia('(min-width: 992px) and (pointer: fine)');
+ const wrap=document.createElement('div');wrap.className='aiqw_dd';sel.parentNode.insertBefore(wrap,sel);wrap.appendChild(sel);
+ const lab=document.querySelector(`label[for="${sel.id}"]`);if(lab&&!lab.id)lab.id=sel.id+'-label';
+ const btn=document.createElement('button');btn.type='button';btn.className='aiqw_dd_btn';btn.id=sel.id+'-btn';
+ btn.setAttribute('aria-haspopup','listbox');btn.setAttribute('aria-expanded','false');
+ const list=document.createElement('ul');list.className='aiqw_dd_list';list.id=sel.id+'-list';list.setAttribute('role','listbox');list.tabIndex=-1;list.hidden=true;
+ if(lab){btn.setAttribute('aria-labelledby',lab.id+' '+btn.id);list.setAttribute('aria-labelledby',lab.id)}
+ btn.setAttribute('aria-controls',list.id);
+ wrap.appendChild(btn);wrap.appendChild(list);
+ let opts=[],act=-1;
+ function build(){list.innerHTML='';opts=[];
+  [...sel.children].forEach(ch=>{
+   if(ch.tagName==='OPTGROUP'){const g=document.createElement('li');g.setAttribute('role','presentation');g.className='aiqw_dd_group';g.textContent=ch.label;list.appendChild(g);[...ch.children].forEach(add)}else add(ch)});
+  sync()}
+ function add(o){if(o.value===''&&sel.id==='aiqw-trade'){return}
+  const li=document.createElement('li');li.setAttribute('role','option');li.className='aiqw_dd_opt';li.id=sel.id+'-o-'+opts.length;li.textContent=o.textContent;li.dataset.value=o.value;
+  li.addEventListener('mousedown',e=>e.preventDefault());li.addEventListener('click',()=>choose(opts.indexOf(li)));li.addEventListener('mousemove',()=>setAct(opts.indexOf(li)));
+  list.appendChild(li);opts.push(li)}
+ function sync(){const o=sel.options[sel.selectedIndex];btn.textContent=o?o.textContent:'';btn.disabled=sel.disabled;
+  opts.forEach(li=>li.setAttribute('aria-selected',String(li.dataset.value===sel.value&&sel.value!=='')))}
+ function setAct(i){act=i;opts.forEach((li,j)=>li.classList.toggle('is-active',j===i));if(opts[i]){list.setAttribute('aria-activedescendant',opts[i].id);opts[i].scrollIntoView({block:'nearest'})}}
+ function open(){if(sel.disabled)return;list.hidden=false;btn.setAttribute('aria-expanded','true');const cur=opts.findIndex(li=>li.dataset.value===sel.value);setAct(cur<0?0:cur);list.focus()}
+ function close(f){list.hidden=true;btn.setAttribute('aria-expanded','false');if(f)btn.focus()}
+ function choose(i){const li=opts[i];if(!li)return;sel.value=li.dataset.value;sync();close(true);sel.dispatchEvent(new Event('change',{bubbles:true}))}
+ btn.addEventListener('click',()=>list.hidden?open():close(true));
+ btn.addEventListener('keydown',e=>{if(['ArrowDown','ArrowUp','Enter',' '].includes(e.key)){e.preventDefault();open()}});
+ list.addEventListener('keydown',e=>{
+  if(e.key==='ArrowDown'){e.preventDefault();setAct(Math.min(act+1,opts.length-1))}
+  else if(e.key==='ArrowUp'){e.preventDefault();setAct(Math.max(act-1,0))}
+  else if(e.key==='Home'){e.preventDefault();setAct(0)}else if(e.key==='End'){e.preventDefault();setAct(opts.length-1)}
+  else if(e.key==='Enter'||e.key===' '){e.preventDefault();choose(act)}
+  else if(e.key==='Escape'){e.preventDefault();close(true)}else if(e.key==='Tab'){close(false)}
+  else if(e.key.length===1){const k=e.key.toLowerCase();const n=opts.findIndex((li,j)=>j>act&&li.textContent.toLowerCase().startsWith(k));const f=n>=0?n:opts.findIndex(li=>li.textContent.toLowerCase().startsWith(k));if(f>=0)setAct(f)}});
+ list.addEventListener('blur',()=>setTimeout(()=>{if(!wrap.contains(document.activeElement))close(false)},0));
+ document.addEventListener('click',e=>{if(!wrap.contains(e.target))close(false)});
+ sel.addEventListener('change',sync);sel.addEventListener('aiqw:sync',build);
+ function mode(){wrap.classList.toggle('is-custom',mq.matches);sel.tabIndex=mq.matches?-1:0;sel.setAttribute('aria-hidden',mq.matches?'true':'false');if(!mq.matches)close(false)}
+ (mq.addEventListener?mq.addEventListener('change',mode):mq.addListener(mode));build();mode()}
+
 const picked=new Map(),store={};
 function half(x){return Math.round(x*2)/2}
 function est(a){const m=META[a];return [half(m.m[0]*m.u[0]/60),half(m.m[1]*m.u[1]/60)]}
@@ -83,7 +125,7 @@ const TONE=['is-orange','','','is-white','is-white','','','is-orange'];
 function card(it,i){const on=picked.has(it.key)?'checked':'';const m=META[it.a];const t=TONE[i%8];const L=t==='is-white'?'':' is-light';
 return `<li class="ws2_svc${t?' '+t:''} aiqw_card"><p class="ws2_svc_label${L}">${AREAS[it.a]}</p><h3 class="ws2_svc_head${L}">${it.title}</h3><p class="ws2_card_text${L}">${it.text}</p><p class="ws2_card_text${L} aiqw_help"><b>How we help:</b> ${it.help}</p>${it.need?`<p class="ws2_card_text${L} aiqw_help"><b>What we need from you:</b> ${it.need}</p>`:''}<p class="ws2_card_inc${L}">Could save about ${m.m[0]} to ${m.m[1]} minutes per ${m.n[0]}. At ${freq(it.a)}, that is about ${fmt(it.time[0],it.time[1])}. The frequency is a guess, so use your own.</p><p class="ws2_card_inc${L}">You check it before anything goes out.</p><label class="aiqw_pick"><input type="checkbox" data-key="${it.key}" ${on}> Add to my shortlist</label></li>`}
 function render(){const b=bizSel.value,a=areaSel.value;
-if(!b||!a){out.innerHTML=b?'<p class="aiqw_sub">Now choose the job that takes the most time.</p>':'';return}
+if(!b){out.hidden=true;out.innerHTML='';return}out.hidden=false;
 const bz=BMAP[b],keys=a==='all'?IND[bz.ind].areas:[a];const list=keys.map(k=>item(b,k));list.forEach(x=>store[x.key]=x);
 const nm=bz.n.toLowerCase(),art=/^[aeiou]/.test(nm)?'an':'a';
 const head=a==='all'?`Quick wins for ${art} ${nm}`:`${AREAS[a]}: a quick win for ${art} ${nm}`;
@@ -97,8 +139,7 @@ shortEl.addEventListener('click',e=>{if(e.target.id!=='aiqw-copy')return;const s
 const fallback=()=>{let ta=shortEl.querySelector('textarea');if(!ta){ta=document.createElement('textarea');ta.readOnly=true;ta.setAttribute('aria-label','Your shortlist');shortEl.querySelector('.aiqw_short').appendChild(ta)}ta.value=s.text;ta.focus();ta.select();msg.textContent='Select the text above and copy it.'};
 try{navigator.clipboard.writeText(s.text).then(()=>{msg.textContent='Copied. Paste it into your message to us.'},fallback)}catch(err){fallback()}});
 bizSel.addEventListener('change',()=>{fillAreas();render()});areaSel.addEventListener('change',render);
+enhance(bizSel);enhance(areaSel);
 fillAreas();render();
-const openBtn=document.getElementById('aiqw-open'),panel=document.getElementById('aiqw-panel');
-openBtn.addEventListener('click',()=>{const o=openBtn.getAttribute('aria-expanded')==='true';openBtn.setAttribute('aria-expanded',String(!o));panel.hidden=o;openBtn.textContent=o?'Find your quick wins':'Close the finder';if(!o)bizSel.focus()});
 }
 })();
